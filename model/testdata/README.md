@@ -1,0 +1,1 @@
+Los ejemplos reproducen los contratos JSON de billetera, ajuste, proyección de usuario, notificaciones y dispositivo en IssoraCore Java. Los UUID y los demás datos son ficticios. Las pruebas Go leen estos archivos sin ejecutar Java.
