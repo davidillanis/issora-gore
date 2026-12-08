@@ -23,6 +23,7 @@ type PublicError struct {
 	message string
 	code    string
 	details []string
+	legacy  bool
 }
 
 func (err *PublicError) Error() string { return err.message }
@@ -68,7 +69,7 @@ func publicDetail(status int, message, detail string) *PublicError {
 	if isBlank(detail) {
 		detail = message
 	}
-	return &PublicError{status: status, message: message, details: []string{detail}}
+	return &PublicError{status: status, message: message, details: []string{detail}, legacy: true}
 }
 
 // isBlank matches Java String.isBlank, which excludes non-breaking spaces.
