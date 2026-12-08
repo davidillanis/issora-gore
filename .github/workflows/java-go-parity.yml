@@ -1,0 +1,41 @@
+name: Paridad REST Java y Go
+
+on:
+  workflow_dispatch:
+    inputs:
+      java_ref:
+        description: Commit de IssoraCore Java que sirve de referencia
+        required: true
+        default: bf1390e92417c36fadee977554b2534b31bc4a20
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: davidillanis/IssoraCore
+          ref: ${{ inputs.java_ref }}
+          path: .reference/java
+          token: ${{ secrets.ISSORA_JAVA_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Comparar los contratos y probar el consumidor
+        env:
+          ISSORA_REQUIRE_TCP: '1'
+        run: bash consumer-smoke/verify.sh .reference/java
