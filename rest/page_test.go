@@ -124,7 +124,9 @@ func TestResolvePageOffset(t *testing.T) {
 		{"last representable offset", rest.PageRequest{Page: math.MaxInt64, Size: 1}, nil, math.MaxInt64, false},
 		{"multiplication overflow", rest.PageRequest{Page: math.MaxInt64, Size: 100}, nil, 0, true},
 		{"negative limit", rest.PageRequest{}, &rest.PagePolicy{AllowedSortFields: noSort, MaxOffset: -1}, 0, true},
-		{"nil allowlist", rest.PageRequest{}, &rest.PagePolicy{}, 0, true},
+		{"nil allowlist", rest.PageRequest{}, &rest.PagePolicy{}, 0, false},
+		{"nil allowlist rejects sorting", rest.PageRequest{SortBy: "id"}, &rest.PagePolicy{}, 0, true},
+		{"nil allowlist enforces offset", rest.PageRequest{Page: 2}, &rest.PagePolicy{MaxOffset: 10}, 0, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := tc.request.Resolve(tc.policy)
@@ -161,5 +163,33 @@ func TestPageResolveSort(t *testing.T) {
 	want := rest.ResolvedPage{Size: 10, SortBy: "createdAt", Direction: rest.Descending}
 	if err != nil || page != want {
 		t.Errorf("resolved page = %+v, error = %v, want %+v", page, err, want)
+	}
+}
+
+func TestExecuteRejectsInconsistentPage(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		request rest.ResolvedPage
+		content []int
+		total   int64
+	}{
+		{"negative total", rest.ResolvedPage{Size: 2}, nil, -1},
+		{"content with zero total", rest.ResolvedPage{Size: 2}, []int{1}, 0},
+		{"content longer than total", rest.ResolvedPage{Size: 2}, []int{1, 2}, 1},
+		{"content longer than page size", rest.ResolvedPage{Size: 1}, []int{1, 2}, 10},
+		{"content beyond remaining results", rest.ResolvedPage{Page: 1, Size: 2}, []int{3, 4}, 3},
+		{"offset would overflow", rest.ResolvedPage{Page: math.MaxInt64, Size: 2}, []int{1}, math.MaxInt64},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/page", nil)
+			err := rest.Execute(rec, req, http.StatusOK, rest.Validation{}, func(context.Context) (rest.PageResponseDTO[int], error) {
+				return rest.NewPageResponseDTO(tc.request, tc.content, tc.total), nil
+			}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkOperation(t, rec, http.StatusInternalServerError, internalFailure)
+		})
 	}
 }

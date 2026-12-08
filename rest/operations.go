@@ -23,11 +23,13 @@ func Create[T any](w http.ResponseWriter, r *http.Request, validation Validation
 	return runAction(w, r, logger, "creation", http.StatusCreated, validation, action, "REST creation returned null")
 }
 
-// GetAll writes 200 with a list. A non-nil empty slice is encoded as [].
-// A nil slice is an unexpected failure.
+// GetAll writes 200 with a list. Nil and empty slices are encoded as [].
 func GetAll[T any](w http.ResponseWriter, r *http.Request, query Action[[]T], logger *slog.Logger) {
 	items, err := query(r.Context())
-	respond(w, r, logger, "list query", http.StatusOK, jsonList(items), err, "REST list query returned null")
+	if items == nil {
+		items = []T{}
+	}
+	respond(w, r, logger, "list query", http.StatusOK, jsonList(items), err, "")
 }
 
 // Execute writes a 2xx response with the action result, including a null result.
@@ -48,7 +50,7 @@ func runAction[T any](w http.ResponseWriter, r *http.Request, logger *slog.Logge
 		}
 	}
 	if len(validation.Details) > 0 {
-		writeResponse(w, http.StatusBadRequest, response{
+		writeResponse(w, r, logger, http.StatusBadRequest, response{
 			Message: "Validation failed",
 			Code:    code,
 			Errors:  validation.Details,

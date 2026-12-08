@@ -76,6 +76,23 @@ func TestJavaTransferAndAdjustmentValidation(t *testing.T) {
 	check(t, WalletAdjustmentRequest{UserID: &a, Amount: val(Decimal("-0.01")), IdempotencyKey: val("  ")}.Validate(), "idempotencyKey")
 	check(t, WalletAdjustmentRequest{UserID: &a, Amount: val(Decimal("-2.50")), IdempotencyKey: val("key")}.Validate())
 }
+func TestJavaEmailDomainValidation(t *testing.T) {
+	raw, err := os.ReadFile("testdata/email-domain.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n") {
+		email, expected, ok := strings.Cut(row, "\t")
+		if !ok || expected != "true" && expected != "false" {
+			t.Fatalf("invalid email fixture %q", row)
+		}
+		violations := UserCreateRequest{Name: val("Test"), Email: &email}.Validate()
+		if (len(violations) == 0) != (expected == "true") {
+			t.Errorf("email %q: expected valid=%s, got violations %v", email, expected, violations)
+		}
+	}
+}
+
 func TestJavaUserValidationAndProjection(t *testing.T) {
 	fixture[UserResponse](t, "user")
 	check(t, UserCreateRequest{}.Validate(), "name", "email")
@@ -104,6 +121,21 @@ func TestJavaUserValidationAndProjection(t *testing.T) {
 	u.Applications = []*Application{}
 	if u.ToUserResponseProjection().ToPartialUser().Applications != nil {
 		t.Fatal("reconstructed user has known applications")
+	}
+}
+
+func TestUserProjectionsOwnTheirFields(t *testing.T) {
+	user := User{UserResponse: fixture[UserResponse](t, "user")}
+	projection := user.ToUserResponseProjection()
+	partial := projection.ToPartialUser()
+	*projection.Name = "projection"
+	*partial.Email = "partial@example.com"
+
+	if *user.Name != "Fixture" || *user.Email != "user@example.com" {
+		t.Error("changing a projection changed the original user")
+	}
+	if *partial.Name != "Fixture" || *projection.Email != "user@example.com" {
+		t.Error("changing one projection changed the other")
 	}
 }
 
@@ -151,5 +183,32 @@ func TestScalarWireSafety(t *testing.T) {
 	var id UUID
 	if json.Unmarshal([]byte(`"not-a-uuid"`), &id) == nil {
 		t.Fatal("accepted malformed UUID")
+	}
+}
+
+func TestDecimalScale(t *testing.T) {
+	raw, err := os.ReadFile("testdata/decimal-scale.tsv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		input, scale, ok := strings.Cut(line, "\t")
+		if !ok {
+			t.Fatalf("invalid decimal fixture: %q", line)
+		}
+		t.Run(input, func(t *testing.T) {
+			wantValid := scale != "invalid"
+			var decoded Decimal
+			if err := json.Unmarshal([]byte(input), &decoded); (err == nil) != wantValid {
+				t.Errorf("decode %s: %v", input, err)
+			}
+			encoded, err := json.Marshal(Decimal(input))
+			if (err == nil) != wantValid || wantValid && string(encoded) != input {
+				t.Errorf("encode %s: %s, %v", input, encoded, err)
+			}
+			if sign, err := Decimal(input).Sign(); (err == nil) != wantValid || wantValid && sign != 1 {
+				t.Errorf("sign of %s: %d, %v", input, sign, err)
+			}
+		})
 	}
 }

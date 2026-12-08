@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -139,6 +140,8 @@ func TestExecuteContract(t *testing.T) {
 			`{"isSuccess":false,"message":"Validation failed","code":"INVALID_PRODUCT","errors":["name: Required.","product: Unsupported combination."],"data":null}`},
 		{"invalid without code", rest.Validation{Details: details}, nil, nil, 400, 0,
 			`{"isSuccess":false,"message":"Validation failed","errors":["name: Required.","product: Unsupported combination."],"data":null}`},
+		{"missing parameter", rest.Validation{}, nil, fmt.Errorf("parse input: %w", rest.MissingParameter("id")), 400, 1,
+			`{"isSuccess":false,"message":"Bad request","errors":["Required parameter: id"],"data":null}`},
 		{"missing", rest.Validation{}, nil, rest.ErrNotFound, 404, 1,
 			`{"isSuccess":false,"message":"Resource not found","errors":["Resource not found"],"data":null}`},
 	}
@@ -205,11 +208,9 @@ func TestCreateAndGetAllNullResults(t *testing.T) {
 	rest.GetAll(rec, req, func(context.Context) ([]string, error) {
 		return nil, nil
 	}, logger)
-	checkOperation(t, rec, 500, internalFailure)
-	for _, diagnostic := range []string{"REST creation returned null", "REST list query returned null"} {
-		if !strings.Contains(logs.String(), diagnostic) {
-			t.Errorf("missing diagnostic %q", diagnostic)
-		}
+	checkOperation(t, rec, 200, `{"isSuccess":true,"message":"Successful operation","errors":null,"data":[]}`)
+	if !strings.Contains(logs.String(), "REST creation returned null") {
+		t.Errorf("missing creation diagnostic in %q", logs.String())
 	}
 }
 
@@ -230,4 +231,36 @@ func checkOperation(t *testing.T, rec *httptest.ResponseRecorder, status int, bo
 		t.Errorf("Content-Type = %q, want application/json", got)
 	}
 	assertJSON(t, rec.Body.String(), body)
+}
+
+type failingResponseWriter struct {
+	*httptest.ResponseRecorder
+	writes int
+}
+
+func (w *failingResponseWriter) Write([]byte) (int, error) {
+	w.writes++
+	return 0, errors.New("connection closed")
+}
+
+func TestResponseWriteFailureIsLogged(t *testing.T) {
+	var log strings.Builder
+	logger := slog.New(slog.NewTextHandler(&log, nil))
+	w := &failingResponseWriter{ResponseRecorder: httptest.NewRecorder()}
+	r := httptest.NewRequest(http.MethodPost, "/products", nil)
+
+	err := rest.Create(w, r, rest.Validation{}, func(context.Context) (string, error) {
+		return "bread", nil
+	}, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != http.StatusCreated || w.writes != 1 {
+		t.Fatalf("status = %d, body writes = %d, want 201 and one write", w.Code, w.writes)
+	}
+	for _, want := range []string{"REST response write failed", "status=201", "connection closed"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("log = %q, want it to contain %q", log.String(), want)
+		}
+	}
 }

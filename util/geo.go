@@ -11,7 +11,8 @@ type Coordinate struct {
 	Longitude float64 `json:"longitude"`
 }
 
-// IsPointInside tests a polygon, including points exactly on edges and vertices.
+// IsPointInside tests a polygon, including edges and vertices. Within each
+// edge's bounding box it allows 1e-10 degrees of perpendicular rounding error.
 func IsPointInside(point Coordinate, polygon []Coordinate) bool {
 	if len(polygon) < 3 {
 		return false
@@ -32,12 +33,27 @@ func IsPointInside(point Coordinate, polygon []Coordinate) bool {
 }
 
 func onSegment(p, a, b Coordinate) bool {
-	if a == b || p == a || p == b {
-		return p == a || p == b
+	if p == a || p == b {
+		return true
 	}
-	return (p.Latitude-a.Latitude)*(b.Longitude-a.Longitude) == (p.Longitude-a.Longitude)*(b.Latitude-a.Latitude) &&
-		p.Latitude >= min(a.Latitude, b.Latitude) && p.Latitude <= max(a.Latitude, b.Latitude) &&
-		p.Longitude >= min(a.Longitude, b.Longitude) && p.Longitude <= max(a.Longitude, b.Longitude)
+	if p.Latitude < min(a.Latitude, b.Latitude) || p.Latitude > max(a.Latitude, b.Latitude) ||
+		p.Longitude < min(a.Longitude, b.Longitude) || p.Longitude > max(a.Longitude, b.Longitude) {
+		return false
+	}
+	lat := b.Latitude - a.Latitude
+	lon := b.Longitude - a.Longitude
+	length := math.Hypot(lat, lon)
+	if length == 0 {
+		return false
+	}
+
+	// Measure perpendicular distance only within the edge's bounding box.
+	lat /= length
+	lon /= length
+	pointLat := p.Latitude - a.Latitude
+	pointLon := p.Longitude - a.Longitude
+	const tolerance = 1e-10
+	return math.Abs(pointLat*lon-pointLon*lat) <= tolerance
 }
 
 // IsPointInsideAndahuaylas checks the official Andahuaylas polygon.
@@ -56,7 +72,8 @@ func HaversineKM(a, b Coordinate) float64 {
 	lat := math.Sin((b.Latitude - a.Latitude) * radians / 2)
 	lon := math.Sin((b.Longitude - a.Longitude) * radians / 2)
 	h := lat*lat + math.Cos(a.Latitude*radians)*math.Cos(b.Latitude*radians)*lon*lon
-	return 2 * 6371 * math.Asin(math.Sqrt(h))
+	// Rounding can push the value slightly above 1 for antipodal points.
+	return 2 * 6371 * math.Asin(math.Sqrt(min(1, h)))
 }
 
 // DistanceScore returns a score in [0,1] or 0.5 for a nonpositive maximum.

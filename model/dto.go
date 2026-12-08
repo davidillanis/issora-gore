@@ -142,8 +142,30 @@ func (u User) String() string {
 	return fmt.Sprintf("UserPort{id=%s, enabled=%t}", id, u.Enabled)
 }
 
-// ToUserResponseProjection omits applications and roles but still carries personal data.
-func (u User) ToUserResponseProjection() UserResponse { return u.UserResponse }
+// ToUserResponseProjection copies personal data and omits applications and roles.
+func (u User) ToUserResponseProjection() UserResponse { return u.UserResponse.clone() }
 
-// ToPartialUser leaves Applications nil because they did not travel over the wire.
-func (u UserResponse) ToPartialUser() User { return User{UserResponse: u} }
+// ToPartialUser copies the response fields and leaves Applications nil.
+func (u UserResponse) ToPartialUser() User { return User{UserResponse: u.clone()} }
+
+func (u UserResponse) clone() UserResponse {
+	u.ID = copyPointer(u.ID)
+	u.Name = copyPointer(u.Name)
+	u.LastName = copyPointer(u.LastName)
+	u.DNI = copyPointer(u.DNI)
+	u.Phone = copyPointer(u.Phone)
+	u.BirthDate = copyPointer(u.BirthDate)
+	u.Address = copyPointer(u.Address)
+	u.Email = copyPointer(u.Email)
+	u.CreatedAt = copyPointer(u.CreatedAt)
+	u.UpdatedAt = copyPointer(u.UpdatedAt)
+	return u
+}
+
+func copyPointer[T any](value *T) *T {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	return &copy
+}

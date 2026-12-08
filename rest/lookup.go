@@ -23,7 +23,6 @@ type PublicError struct {
 	message string
 	code    string
 	details []string
-	legacy  bool
 }
 
 func (err *PublicError) Error() string { return err.message }
@@ -69,7 +68,7 @@ func publicDetail(status int, message, detail string) *PublicError {
 	if isBlank(detail) {
 		detail = message
 	}
-	return &PublicError{status: status, message: message, details: []string{detail}, legacy: true}
+	return &PublicError{status: status, message: message, details: []string{detail}}
 }
 
 // isBlank matches Java String.isBlank, which excludes non-breaking spaces.
@@ -84,10 +83,10 @@ func isBlank(text string) bool {
 	}) == -1
 }
 
-// Lookup returns a handler for an individual resource. Register it on a
+// Get returns a handler for an individual resource. Register it on a
 // ServeMux pattern with an {id} wildcard, such as "GET /resources/{id}".
 // The request context reaches the resolver unchanged. A nil logger uses slog.Default.
-func Lookup[T any](resolve Resolver[T], logger *slog.Logger) http.HandlerFunc {
+func Get[T any](resolve Resolver[T], logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		value, found, err := resolve(r.Context(), r.PathValue("id"))
 		if err == nil && !found {

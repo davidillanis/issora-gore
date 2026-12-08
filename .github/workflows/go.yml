@@ -1,0 +1,37 @@
+name: Verificación de Go
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        go: ['1.22.x', stable]
+    env:
+      GOTOOLCHAIN: local
+      GOPROXY: 'off'
+      GOWORK: 'off'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Probar el módulo
+        run: |
+          go test -race ./...
+          go vet ./...
+      - name: Probar el consumidor independiente por HTTP
+        working-directory: consumer-smoke
+        env:
+          ISSORA_REQUIRE_TCP: '1'
+        run: go test -race ./...

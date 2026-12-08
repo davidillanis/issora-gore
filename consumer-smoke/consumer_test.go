@@ -1,6 +1,7 @@
 package consumer_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,7 +43,7 @@ func routes() http.Handler {
 	const validationCode = "INVALID_PRODUCT"
 	transport := rest.Transport{}
 	mux := http.NewServeMux()
-	mux.Handle("GET /resources/{id}", rest.Lookup(func(_ context.Context, id string) (any, bool, error) {
+	mux.Handle("GET /resources/{id}", rest.Get(func(_ context.Context, id string) (any, bool, error) {
 		switch id {
 		case "17":
 			return map[string]int{"id": 17}, true, nil
@@ -53,19 +55,9 @@ func routes() http.Handler {
 			return nil, false, nil
 		}
 	}, nil))
-	mux.Handle("GET /legacy/resources/{id}", rest.LegacyLookup(func(_ context.Context, id string) (any, bool, error) {
-		switch id {
-		case "17":
-			return map[string]int{"id": 17}, true, nil
-		case "optional":
-			return nil, true, nil
-		default:
-			return nil, false, nil
-		}
-	}, nil))
 
 	find := func(prefix string) []product {
-		items := []product{}
+		var items []product
 		for _, p := range products {
 			if strings.HasPrefix(p.Name, prefix) {
 				items = append(items, p)
@@ -77,9 +69,6 @@ func routes() http.Handler {
 		rest.GetAll(w, r, func(context.Context) ([]product, error) {
 			return find(r.URL.Query().Get("prefix")), nil
 		}, nil)
-	})
-	mux.HandleFunc("GET /legacy/catalog", func(w http.ResponseWriter, r *http.Request) {
-		rest.LegacyList(w, r, find(r.URL.Query().Get("prefix")), nil)
 	})
 	mux.Handle("POST /catalog", transport.Handle(func(w http.ResponseWriter, r *http.Request) error {
 		var input struct{ Name, Category string }
@@ -99,19 +88,31 @@ func routes() http.Handler {
 		}, nil)
 	}))
 	mux.Handle("GET /catalog/page", transport.Handle(func(w http.ResponseWriter, r *http.Request) error {
-		return rest.Execute(w, r, http.StatusOK, rest.Validation{}, func(context.Context) (rest.Page[product], error) {
-			request, err := rest.ParsePageRequest(r.URL.Query())
+		return rest.Execute(w, r, http.StatusOK, rest.Validation{}, func(context.Context) (rest.PageResponseDTO[product], error) {
+			request, err := rest.ParsePageQuery(r.URL.RawQuery)
 			if err != nil {
-				return rest.Page[product]{}, invalidPage
+				return rest.PageResponseDTO[product]{}, invalidPage
 			}
 			page, err := request.Resolve(&policy)
 			if err != nil {
-				return rest.Page[product]{}, invalidPage
+				return rest.PageResponseDTO[product]{}, invalidPage
 			}
-			total := int64(len(products))
+			ordered := slices.Clone(products)
+			slices.SortFunc(ordered, func(a, b product) int {
+				if page.SortBy != "" && page.Direction == rest.Descending {
+					a, b = b, a
+				}
+				if page.SortBy == "name" {
+					if order := cmp.Compare(a.Name, b.Name); order != 0 {
+						return order
+					}
+				}
+				return cmp.Compare(a.ID, b.ID)
+			})
+			total := int64(len(ordered))
 			start := min(page.Offset, total)
 			end := min(start+page.Size, total)
-			return rest.NewPage(page, products[start:end], total), nil
+			return rest.NewPageResponseDTO(page, ordered[start:end], total), nil
 		}, nil)
 	}))
 	mux.Handle("POST /mvc/input", transport.Handle(func(w http.ResponseWriter, r *http.Request) error {
@@ -122,18 +123,29 @@ func routes() http.Handler {
 		return nil
 	}))
 	mux.HandleFunc("GET /mvc/parameter", func(w http.ResponseWriter, r *http.Request) {})
+	mux.Handle("PATCH /mvc/media", transport.Handle(func(w http.ResponseWriter, r *http.Request) error {
+		media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if media != "application/json" {
+			return rest.UnsupportedMediaType("application/json")
+		}
+		w.WriteHeader(http.StatusOK)
+		return nil
+	}))
 	return transport.WrapMux(mux)
 }
 
 type exchange struct {
 	Input struct {
-		Method string
-		Path   string
-		Body   string
+		Method    string
+		Path      string
+		Body      string
+		MediaType string
 	}
 	Status      int
 	ContentType string
 	Allow       string
+	Accept      string
+	AcceptPatch string
 	Body        string
 }
 
@@ -185,7 +197,7 @@ func TestJavaHTTPParity(t *testing.T) {
 			req := httptest.NewRequest(want.Input.Method, want.Input.Path, strings.NewReader(want.Input.Body))
 			req.Header.Set("Accept", "application/json")
 			if want.Input.Body != "" {
-				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("Content-Type", want.Input.MediaType)
 			}
 			recorder := httptest.NewRecorder()
 			handler.ServeHTTP(recorder, req)
@@ -206,13 +218,17 @@ func checkExchange(t *testing.T, result *http.Response, want exchange) {
 	if gotMedia != wantMedia {
 		t.Errorf("media type = %q, want %q", gotMedia, wantMedia)
 	}
-	if want.Allow != "" {
-		got := result.Header.Get("Allow")
-		methods := strings.Split(got, ",")
-		for _, method := range strings.Split(want.Allow, ",") {
-			if !containsMethod(methods, strings.TrimSpace(method)) {
-				t.Errorf("Allow = %q, missing Java method %q", got, method)
-			}
+	expectedMethods := methodSet(want.Allow)
+	// ServeMux provides HEAD implicitly for a GET route.
+	if want.Status == http.StatusMethodNotAllowed && expectedMethods[http.MethodGet] {
+		expectedMethods[http.MethodHead] = true
+	}
+	if got := result.Header.Get("Allow"); !reflect.DeepEqual(methodSet(got), expectedMethods) {
+		t.Errorf("Allow = %q, want methods %v", got, expectedMethods)
+	}
+	for name, expected := range map[string]string{"Accept": want.Accept, "Accept-Patch": want.AcceptPatch} {
+		if got := result.Header.Get(name); got != expected {
+			t.Errorf("%s = %q, want %q", name, got, expected)
 		}
 	}
 	data, err := io.ReadAll(result.Body)
@@ -230,13 +246,14 @@ func checkExchange(t *testing.T, result *http.Response, want exchange) {
 	}
 }
 
-func containsMethod(methods []string, want string) bool {
-	for _, method := range methods {
-		if strings.TrimSpace(method) == want {
-			return true
+func methodSet(header string) map[string]bool {
+	methods := make(map[string]bool)
+	for _, method := range strings.Split(header, ",") {
+		if method = strings.TrimSpace(method); method != "" {
+			methods[method] = true
 		}
 	}
-	return false
+	return methods
 }
 
 func jsonValue(t *testing.T, data string) any {

@@ -18,7 +18,7 @@ import (
 )
 
 // The first ten cases mirror the modern route in Java's RestContractSmokeTest.
-func TestLookupContract(t *testing.T) {
+func TestGetContract(t *testing.T) {
 	type resource struct {
 		ID int `json:"id"`
 	}
@@ -76,7 +76,7 @@ func TestLookupContract(t *testing.T) {
 
 			calls := 0
 			mux := http.NewServeMux()
-			mux.Handle("GET /resources/{id}", rest.Lookup(func(gotCtx context.Context, id string) (any, bool, error) {
+			mux.Handle("GET /resources/{id}", rest.Get(func(gotCtx context.Context, id string) (any, bool, error) {
 				calls++
 				if id != tc.id || gotCtx != ctx {
 					t.Errorf("resolver received ID %q or a different context", id)
@@ -158,7 +158,7 @@ func TestPublicErrorCopiesDetails(t *testing.T) {
 	details[0] = "changed"
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /resources/{id}", rest.Lookup(func(context.Context, string) (string, bool, error) {
+	mux.Handle("GET /resources/{id}", rest.Get(func(context.Context, string) (string, bool, error) {
 		return "", false, public
 	}, nil))
 	rec := httptest.NewRecorder()

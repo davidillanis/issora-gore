@@ -1,11 +1,13 @@
 package rest_test
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"mime"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -169,5 +171,186 @@ func TestTransportUnsupportedPatchMediaType(t *testing.T) {
 	}
 	if got := rec.Header().Get("Vary"); got != "Content-Type" {
 		t.Errorf("Vary = %q, want Content-Type", got)
+	}
+}
+
+func TestTransportNotFound(t *testing.T) {
+	for _, err := range []error{rest.ErrNotFound, fmt.Errorf("repository: %w", rest.ErrNotFound)} {
+		handler := (rest.Transport{}).Handle(func(http.ResponseWriter, *http.Request) error {
+			return err
+		})
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/products/42", nil))
+		if rec.Code != http.StatusNotFound || rec.Body.String() != `{"isSuccess":false,"message":"Resource not found","errors":["Resource not found"],"data":null}` {
+			t.Errorf("error %v: got %d %s", err, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+func TestTransportKeepsCommittedResponse(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		send func(http.ResponseWriter) error
+		code int
+		body string
+	}{
+		{"implicit status", func(w http.ResponseWriter) error {
+			_, err := w.Write([]byte(`{"ok":true}`))
+			return err
+		}, http.StatusOK, `{"ok":true}`},
+		{"explicit status", func(w http.ResponseWriter) error {
+			w.WriteHeader(http.StatusAccepted)
+			return nil
+		}, http.StatusAccepted, ""},
+		{"flush", func(w http.ResponseWriter) error {
+			return http.NewResponseController(w).Flush()
+		}, http.StatusOK, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs strings.Builder
+			transport := rest.Transport{Logger: slog.New(slog.NewTextHandler(&logs, nil))}
+			handler := transport.Handle(func(w http.ResponseWriter, r *http.Request) error {
+				w.Header().Set("Content-Type", "text/plain")
+				if err := tc.send(w); err != nil {
+					t.Fatal(err)
+				}
+				return rest.MissingParameter("id")
+			})
+
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/", nil))
+			if recorder.Code != tc.code || recorder.Body.String() != tc.body ||
+				recorder.Header().Get("Content-Type") != "text/plain" {
+				t.Errorf("response changed after commit: %d %q %q", recorder.Code, recorder.Body.String(), recorder.Header())
+			}
+			if !strings.Contains(logs.String(), "HTTP handler failed after starting the response") {
+				t.Errorf("missing post-commit error log: %s", logs.String())
+			}
+		})
+	}
+}
+
+func TestTransportReplacesPreparedContentLength(t *testing.T) {
+	handler := (rest.Transport{}).Handle(func(w http.ResponseWriter, _ *http.Request) error {
+		w.Header().Set("Content-Length", "1")
+		return rest.InvalidRequestBody()
+	})
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", nil))
+
+	checkOperation(t, rec, http.StatusBadRequest, `{"isSuccess":false,"message":"Bad request","errors":["Invalid request body"],"data":null}`)
+	if got := rec.Result().Header.Get("Content-Length"); got != "" {
+		t.Errorf("unexpected Content-Length %q", got)
+	}
+}
+
+func TestWrapMuxPreservesAsteriskTarget(t *testing.T) {
+	mux := http.NewServeMux()
+	bare := httptest.NewRecorder()
+	mux.ServeHTTP(bare, httptest.NewRequest(http.MethodOptions, "*", nil))
+
+	wrapped := httptest.NewRecorder()
+	(rest.Transport{}).WrapMux(mux).ServeHTTP(wrapped, httptest.NewRequest(http.MethodOptions, "*", nil))
+	if wrapped.Code != bare.Code || wrapped.Body.String() != bare.Body.String() ||
+		wrapped.Header().Get("Connection") != bare.Header().Get("Connection") ||
+		wrapped.Header().Get("Location") != bare.Header().Get("Location") {
+		t.Errorf("wrapped mux: %d %v %q, bare mux: %d %v %q",
+			wrapped.Code, wrapped.Header(), wrapped.Body.String(), bare.Code, bare.Header(), bare.Body.String())
+	}
+}
+
+type optionalResponseWriter struct {
+	*httptest.ResponseRecorder
+	hijacked bool
+	pushed   string
+}
+
+func (w *optionalResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	w.hijacked = true
+	return nil, nil, nil
+}
+
+func (w *optionalResponseWriter) Push(target string, _ *http.PushOptions) error {
+	w.pushed = target
+	return nil
+}
+
+func TestTransportPreservesWriterCapabilities(t *testing.T) {
+	rec := httptest.NewRecorder()
+	plain := struct{ http.ResponseWriter }{rec}
+	optional := &optionalResponseWriter{ResponseRecorder: httptest.NewRecorder()}
+
+	for _, original := range []http.ResponseWriter{plain, rec, optional} {
+		handler := (rest.Transport{}).Handle(func(w http.ResponseWriter, _ *http.Request) error {
+			flusher, flush := w.(http.Flusher)
+			hijacker, hijack := w.(http.Hijacker)
+			pusher, push := w.(http.Pusher)
+			_, wantFlush := original.(http.Flusher)
+			_, wantHijack := original.(http.Hijacker)
+			_, wantPush := original.(http.Pusher)
+			if flush != wantFlush || hijack != wantHijack || push != wantPush {
+				t.Fatalf("%T: got Flush=%t Hijack=%t Push=%t, want %t %t %t",
+					original, flush, hijack, push, wantFlush, wantHijack, wantPush)
+			}
+			if push {
+				if err := pusher.Push("/asset", nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if flush {
+				flusher.Flush()
+			}
+			if hijack {
+				if _, _, err := hijacker.Hijack(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return nil
+		})
+		handler.ServeHTTP(original, httptest.NewRequest("GET", "/", nil))
+	}
+	if !rec.Flushed || !optional.Flushed || !optional.hijacked || optional.pushed != "/asset" {
+		t.Fatal("optional calls did not reach the underlying writer")
+	}
+}
+
+func TestTransportAllowedMethodsWithTab(t *testing.T) {
+	for _, explicitHead := range []bool{false, true} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET\t/items", func(http.ResponseWriter, *http.Request) {})
+		detail := "GET"
+		if explicitHead {
+			mux.HandleFunc("HEAD\t/items", func(http.ResponseWriter, *http.Request) {})
+			detail = "GET, HEAD"
+		}
+		rec := httptest.NewRecorder()
+		(rest.Transport{}).WrapMux(mux).ServeHTTP(rec, httptest.NewRequest("POST", "/items", nil))
+		if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET, HEAD" {
+			t.Fatalf("got status %d and Allow %q", rec.Code, rec.Header().Get("Allow"))
+		}
+		assertJSON(t, rec.Body.String(), fmt.Sprintf(`{"isSuccess":false,"message":"Method not allowed","errors":["Allowed methods: %s"],"data":null}`, detail))
+	}
+}
+
+type unwrappingResponseWriter struct{ http.ResponseWriter }
+
+func (w unwrappingResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func TestTransportTracksControllerHijackThroughMiddleware(t *testing.T) {
+	rec := &optionalResponseWriter{ResponseRecorder: httptest.NewRecorder()}
+	var log strings.Builder
+	transport := rest.Transport{Logger: slog.New(slog.NewTextHandler(&log, nil))}
+	handler := transport.Handle(func(w http.ResponseWriter, _ *http.Request) error {
+		if _, ok := w.(http.Hijacker); ok {
+			t.Fatal("middleware writer does not expose Hijacker directly")
+		}
+		if _, _, err := http.NewResponseController(w).Hijack(); err != nil {
+			t.Fatal(err)
+		}
+		return errors.New("after hijack")
+	})
+	handler.ServeHTTP(unwrappingResponseWriter{rec}, httptest.NewRequest("GET", "/", nil))
+	if !rec.hijacked || rec.Body.Len() != 0 || !strings.Contains(log.String(), "after hijack") {
+		t.Fatalf("hijacked=%t, body=%q, log=%q", rec.hijacked, rec.Body.String(), log.String())
 	}
 }

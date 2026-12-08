@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 type Violation struct{ Field, Message string }
@@ -91,7 +92,7 @@ func validEmail(value string) bool {
 		return false
 	}
 	local, domain := value[:at], value[at+1:]
-	if len(utf16.Encode([]rune(local))) > 64 || strings.HasSuffix(domain, ".") {
+	if len(utf16.Encode([]rune(local))) > 64 || !validEmailDomain(domain) {
 		return false
 	}
 	address, err := mail.ParseAddress(value)
@@ -104,5 +105,39 @@ func validEmail(value string) bool {
 	}
 	return address.Address == value
 }
+
+// validEmailDomain applies label checks to named domains. net/mail validates
+// address literals and the remaining address syntax.
+func validEmailDomain(domain string) bool {
+	if strings.HasPrefix(domain, "[") {
+		return true
+	}
+	if len(domain) > 255 && strings.IndexFunc(domain, func(r rune) bool { return r >= utf8.RuneSelf }) == -1 {
+		return false
+	}
+	for _, label := range strings.Split(domain, ".") {
+		if label == "" || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		if len(label) > 63 && strings.IndexFunc(label, func(r rune) bool { return r >= utf8.RuneSelf }) == -1 {
+			return false
+		}
+	}
+	return true
+}
+
 func (UserPersonCreateRequest) Validate() []Violation { return nil }
 func (UserUpdateRequest) Validate() []Violation       { return nil }
+
+// ValidationDetails formats violations for a REST response in validation order.
+// An object-level violation with no field is represented by its message.
+func ValidationDetails(violations []Violation) []string {
+	details := make([]string, len(violations))
+	for i, violation := range violations {
+		details[i] = violation.Message
+		if violation.Field != "" {
+			details[i] = violation.Field + ": " + violation.Message
+		}
+	}
+	return details
+}

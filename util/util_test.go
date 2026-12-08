@@ -90,6 +90,15 @@ func TestOfficialZones(t *testing.T) {
 	}
 }
 
+func TestHaversineAntipodal(t *testing.T) {
+	a := util.Coordinate{Latitude: -49.17091865018985, Longitude: -89.51106945598238}
+	b := util.Coordinate{Latitude: 49.17091865018985, Longitude: 90.48893054401762}
+	want := 6371 * math.Pi
+	if got := util.HaversineKM(a, b); math.IsNaN(got) || math.Abs(got-want) > 0.001 {
+		t.Errorf("antipodal distance = %g km, want %g km", got, want)
+	}
+}
+
 func TestDistances(t *testing.T) {
 	a, b := util.Coordinate{}, util.Coordinate{Longitude: 1}
 	if got := util.HaversineKM(a, b); math.Abs(got-111.19492664455873) > 1e-12 {
@@ -109,5 +118,30 @@ func TestDistances(t *testing.T) {
 		if _, err := util.DistanceScore(5, invalid); err == nil {
 			t.Errorf("accepted maximum %v", invalid)
 		}
+	}
+}
+
+func TestIsPointInsideNearDiagonalEdge(t *testing.T) {
+	polygon := []util.Coordinate{
+		{Latitude: 2.8, Longitude: 3},
+		{Latitude: 4.1, Longitude: 2.4},
+		{Latitude: 0, Longitude: 2.7},
+	}
+	for _, tc := range []struct {
+		name     string
+		latitude float64
+		inside   bool
+	}{
+		{"midpoint", 3.45, true},
+		{"inside", 3.45 - 1e-8, true},
+		{"within edge tolerance", 3.45 + 1e-11, true},
+		{"outside", 3.45 + 1e-8, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			point := util.Coordinate{Latitude: tc.latitude, Longitude: 2.7}
+			if got := util.IsPointInside(point, polygon); got != tc.inside {
+				t.Errorf("IsPointInside(%v) = %t, want %t", point, got, tc.inside)
+			}
+		})
 	}
 }

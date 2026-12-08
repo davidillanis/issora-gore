@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -14,29 +16,55 @@ type Decimal string
 
 var numberPattern = regexp.MustCompile(`^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$`)
 
+// decimalCoefficient validates the JSON number and checks the resulting scale
+// against BigDecimal's signed 32-bit range without expanding the exponent.
+func decimalCoefficient(s string) (string, error) {
+	if !numberPattern.MatchString(s) {
+		return "", errors.New("invalid decimal")
+	}
+	i := strings.IndexAny(s, "eE")
+	if i == -1 {
+		i = len(s)
+	}
+	coefficient := s[:i]
+	var fractionDigits int64
+	if dot := strings.IndexByte(coefficient, '.'); dot >= 0 {
+		fractionDigits = int64(len(coefficient) - dot - 1)
+	}
+	var exponent int64
+	if i < len(s) {
+		var err error
+		exponent, err = strconv.ParseInt(s[i+1:], 10, 64)
+		if err != nil {
+			return "", errors.New("decimal scale is out of range")
+		}
+	}
+	if exponent < fractionDigits-math.MaxInt32 || exponent > fractionDigits-math.MinInt32 {
+		return "", errors.New("decimal scale is out of range")
+	}
+	return coefficient, nil
+}
+
 func (d Decimal) MarshalJSON() ([]byte, error) {
-	if !numberPattern.MatchString(string(d)) {
-		return nil, errors.New("invalid decimal")
+	if _, err := decimalCoefficient(string(d)); err != nil {
+		return nil, err
 	}
 	return []byte(d), nil
 }
+
 func (d *Decimal) UnmarshalJSON(raw []byte) error {
-	v := Decimal(raw)
-	if _, err := v.MarshalJSON(); err != nil {
+	if _, err := decimalCoefficient(string(raw)); err != nil {
 		return err
 	}
-	*d = v
+	*d = Decimal(raw)
 	return nil
 }
 
-// Sign compares the coefficient with zero; even very large exponents need no expansion.
+// Sign compares the coefficient with zero without expanding the exponent.
 func (d Decimal) Sign() (int, error) {
-	if !numberPattern.MatchString(string(d)) {
-		return 0, errors.New("invalid decimal")
-	}
-	s := string(d)
-	if i := strings.IndexAny(s, "eE"); i >= 0 {
-		s = s[:i]
+	s, err := decimalCoefficient(string(d))
+	if err != nil {
+		return 0, err
 	}
 	for _, c := range s {
 		if c >= '1' && c <= '9' {
