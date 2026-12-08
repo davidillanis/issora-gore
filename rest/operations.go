@@ -5,7 +5,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"reflect"
 )
 
 // Action performs an operation using the request context.
@@ -28,16 +27,7 @@ func Create[T any](w http.ResponseWriter, r *http.Request, validation Validation
 // A nil slice is an unexpected failure.
 func GetAll[T any](w http.ResponseWriter, r *http.Request, query Action[[]T], logger *slog.Logger) {
 	items, err := query(r.Context())
-	var data any = items
-	if err == nil && items != nil && reflect.TypeFor[T]().Kind() == reflect.Uint8 {
-		// encoding/json treats byte slices as base64. A REST list is always an array.
-		elements := make([]*T, len(items))
-		for i := range items {
-			elements[i] = &items[i]
-		}
-		data = elements
-	}
-	respond(w, r, logger, "list query", http.StatusOK, data, err, "REST list query returned null")
+	respond(w, r, logger, "list query", http.StatusOK, jsonList(items), err, "REST list query returned null")
 }
 
 // Execute writes a 2xx response with the action result, including a null result.

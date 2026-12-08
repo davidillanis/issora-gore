@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"reflect"
 )
 
 const notFoundMessage = "Resource not found"
@@ -62,4 +63,16 @@ func writeResponse(w http.ResponseWriter, status int, body response) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_, _ = w.Write(payload)
+}
+
+// jsonList retains normal slice encoding while ensuring byte lists are arrays.
+func jsonList[T any](items []T) any {
+	if items == nil || reflect.TypeFor[T]().Kind() != reflect.Uint8 {
+		return items
+	}
+	elements := make([]*T, len(items))
+	for i := range items {
+		elements[i] = &items[i]
+	}
+	return elements
 }
