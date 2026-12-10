@@ -28,7 +28,8 @@ jobs:
           cache: false
       - name: Probar el módulo
         run: |
-          go test -race ./...
+          go test -race -coverprofile=coverage.out ./...
+          go tool cover -func=coverage.out | awk '$1 == "total:" && $3 == "100.0%" { ok=1 } END { exit !ok }'
           go vet ./...
       - name: Probar el consumidor independiente por HTTP
         working-directory: consumer-smoke

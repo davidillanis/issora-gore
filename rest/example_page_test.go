@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	"github.com/davidillanis/issora-core/rest"
+	"github.com/davidillanis/issora-gore/rest"
 )
 
 func ExampleExecute_pagination() {

@@ -212,3 +212,87 @@ func TestDecimalScale(t *testing.T) {
 		})
 	}
 }
+
+func TestScalarErrorAndBoundaryPaths(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		raw  string
+		dst  any
+	}{
+		{"set", `"not a set"`, new(StringSet)},
+		{"UUID type", `42`, new(UUID)},
+		{"UUID malformed", `"invalid"`, new(UUID)},
+		{"OS type", `42`, new(OSType)},
+		{"OS unsupported", `"OTHER"`, new(OSType)},
+		{"date type", `42`, new(LocalDate)},
+		{"date invalid", `"2026-02-30"`, new(LocalDate)},
+		{"datetime type", `42`, new(LocalDateTime)},
+		{"datetime invalid", `"2026-02-30T12:00:00"`, new(LocalDateTime)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := json.Unmarshal([]byte(tc.raw), tc.dst); err == nil {
+				t.Errorf("accepted %s", tc.raw)
+			}
+		})
+	}
+	for _, input := range []any{
+		UUID("invalid"), OSType("OTHER"), LocalDate("invalid"), LocalDateTime("invalid"),
+	} {
+		if _, err := json.Marshal(input); err == nil {
+			t.Errorf("encoded invalid value %v", input)
+		}
+	}
+	var date LocalDate
+	if err := json.Unmarshal([]byte(`"2026-12-01"`), &date); err != nil || date != "2026-12-01" {
+		t.Errorf("date = %s (%v)", date, err)
+	}
+	var timestamp LocalDateTime
+	if err := json.Unmarshal([]byte(`"2026-12-01T10:15"`), &timestamp); err != nil || timestamp != "2026-12-01T10:15:00" {
+		t.Errorf("timestamp = %s (%v)", timestamp, err)
+	}
+	for _, v := range []any{UUID("123e4567-e89b-12d3-a456-426614174000"), IOS, date, timestamp} {
+		if _, err := json.Marshal(v); err != nil {
+			t.Errorf("could not encode %v: %v", v, err)
+		}
+	}
+	for _, input := range []string{"bad", "2026-02-30T12:00:00", "2026-01-01T25:00:00"} {
+		if _, err := canonicalTime(input); err == nil {
+			t.Errorf("accepted local time %q", input)
+		}
+	}
+	if got := fmt.Sprint(User{UserResponse: UserResponse{ID: val(UUID("123e4567-e89b-12d3-a456-426614174000"))}}); !strings.Contains(got, "123e4567-e89b-12d3-a456-426614174000") {
+		t.Errorf("representation = %q", got)
+	}
+}
+
+func TestValidationBoundaryPaths(t *testing.T) {
+	a := UUID("123e4567-e89b-12d3-a456-426614174000")
+	b := UUID("123e4567-e89b-12d3-a456-426614174001")
+	check(t, TransferRequest{UserSenderID: &a, UserReceiverID: &b}.Validate(), "amount")
+	check(t, TransferRequest{UserSenderID: &a, UserReceiverID: &b, Amount: val(Decimal("invalid"))}.Validate(), "amount")
+	check(t, WalletAdjustmentRequest{UserID: &a, Amount: val(Decimal("invalid")), IdempotencyKey: val("key")}.Validate(), "amount")
+	check(t, WalletAdjustmentRequest{UserID: &a, IdempotencyKey: val("key")}.Validate(), "amount")
+	check(t, UserPersonCreateRequest{}.Validate())
+	// Domain literals are validated by net/mail, unlike named DNS labels.
+	if !validEmailDomain("[127.0.0.1]") {
+		t.Error("address literal was rejected")
+	}
+	// An ASCII domain can contain individually valid labels and still exceed 255 bytes.
+	if validEmailDomain(strings.Repeat("a", 63) + "." + strings.Repeat("b", 63) + "." + strings.Repeat("c", 63) + "." + strings.Repeat("d", 63) + ".com") {
+		t.Error("accepted an oversized ASCII domain")
+	}
+	if validEmail("plainaddress") {
+		t.Error("accepted an address without @")
+	}
+	if !validEmail(`"quoted local"@example.com`) {
+		t.Error("rejected quoted local part")
+	}
+	for _, input := range []string{"invalid@@example.com", "Display <a@example.com>", " a@example.com"} {
+		if validEmail(input) {
+			t.Errorf("accepted non-address %q", input)
+		}
+	}
+	if blank(val("word")) || blank(val("\u00a0")) || !blank(val(" ")) {
+		t.Error("incorrect whitespace classification")
+	}
+}

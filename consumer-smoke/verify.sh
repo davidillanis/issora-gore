@@ -43,7 +43,7 @@ go vet ./...
 deps=$(go list -buildvcs=false -deps -test -f '{{if not .Standard}}{{.ImportPath}}{{end}}' ./...)
 while IFS= read -r dep; do
     case "$dep" in
-        ''|github.com/davidillanis/issora-core/*) ;;
+        ''|github.com/davidillanis/issora-gore/*) ;;
         *) printf 'Unexpected non-standard dependency: %s\n' "$dep" >&2; exit 1 ;;
     esac
 done <<< "$deps"

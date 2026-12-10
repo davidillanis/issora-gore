@@ -3,8 +3,8 @@ package model_test
 import (
 	"fmt"
 
-	"github.com/davidillanis/issora-core/model"
-	"github.com/davidillanis/issora-core/rest"
+	"github.com/davidillanis/issora-gore/model"
+	"github.com/davidillanis/issora-gore/rest"
 )
 
 func ExampleValidationDetails() {

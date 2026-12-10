@@ -1,5 +1,7 @@
 # Migración de IssoraCore a Go
 
+**Estado: migración completada.** Los seis pasos de este documento están implementados; la comparación local Java↔Go con la revisión de referencia `bf1390e92417c36fadee977554b2534b31bc4a20` pasó. Este documento conserva los contratos y las decisiones históricas; los requisitos pendientes para publicar están en el [plan de lanzamiento v0.1.0](docs/plan-lanzamiento-v0.1.0.md).
+
 La primera entrega será un módulo importable con la semántica de la consulta REST por ID. El módulo usará solo la biblioteca estándar de Go. Las aplicaciones conservarán sus rutas, autenticación, permisos, consultas, transacciones y selección de datos públicos. La paginación REST entra en el alcance por su uso demostrado en `/catalog/page`. GraphQL y la API deprecada `BaseResponseUtils` quedan fuera del alcance. La referencia REST para el módulo Go es `RestResponses`. La API recomendada en Go es `rest.Get`, `rest.Create`, `rest.GetAll` y `rest.Execute`.
 
 ## Contratos que se deben preservar
@@ -73,4 +75,4 @@ En Java, `delete` es una propuesta. Una ruta que ya use 204 debe seguir devolvie
 
 ### Cierre de la migración
 
-La entrega es el módulo Go importable. El consumidor de prueba valida la importación del módulo y el contrato HTTP con rutas y datos de ejemplo. Para preparar una versión `v0.x`, confirmar una ejecución satisfactoria del verificador Java↔Go en CI. [Verificación del módulo](consumer-smoke/README.md)
+La migración entrega el módulo Go importable. El consumidor de prueba valida la importación del módulo y el contrato HTTP con rutas y datos de ejemplo. La verificación local Java↔Go terminó satisfactoriamente; para publicar `v0.1.0` aún se requiere confirmar los flujos de CI sobre el commit definitivo y verificar la instalación desde el repositorio público. [Verificación del módulo](consumer-smoke/README.md) · [Plan de lanzamiento](docs/plan-lanzamiento-v0.1.0.md)

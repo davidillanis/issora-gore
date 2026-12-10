@@ -17,8 +17,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davidillanis/issora-core/rest"
-	"github.com/davidillanis/issora-core/util"
+	"github.com/davidillanis/issora-gore/rest"
+	"github.com/davidillanis/issora-gore/util"
 )
 
 type product struct {

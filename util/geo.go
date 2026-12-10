@@ -43,9 +43,6 @@ func onSegment(p, a, b Coordinate) bool {
 	lat := b.Latitude - a.Latitude
 	lon := b.Longitude - a.Longitude
 	length := math.Hypot(lat, lon)
-	if length == 0 {
-		return false
-	}
 
 	// Measure perpendicular distance only within the edge's bounding box.
 	lat /= length

@@ -2,7 +2,7 @@
 
 ## Alcance
 
-Esta guía aplica a todo el repositorio. IssoraCore es una biblioteca importable (`github.com/davidillanis/issora-core`) para respuestas REST, validación, paginación y DTO de integración. Mantén la compatibilidad con Go 1.22 y usa la biblioteca estándar. Las aplicaciones consumidoras controlan sus rutas, autenticación, permisos, consultas, transacciones y selección de datos públicos.
+Esta guía aplica a todo el repositorio. IssoraCore es una biblioteca importable (`github.com/davidillanis/issora-gore`) para respuestas REST, validación, paginación y DTO de integración. Mantén la compatibilidad con Go 1.22 y usa la biblioteca estándar. Las aplicaciones consumidoras controlan sus rutas, autenticación, permisos, consultas, transacciones y selección de datos públicos.
 
 - `rest/` contiene las operaciones HTTP sobre `net/http`, el sobre JSON, los errores públicos, el transporte optativo y la paginación.
 - `model/` contiene los DTO, sus tipos escalares, validaciones y proyecciones. Mantén estos modelos utilizables fuera de HTTP.

@@ -1,7 +1,7 @@
-module github.com/davidillanis/issora-core/consumer-smoke
+module github.com/davidillanis/issora-gore/consumer-smoke
 
 go 1.22
 
-require github.com/davidillanis/issora-core v0.0.0
+require github.com/davidillanis/issora-gore v0.0.0
 
-replace github.com/davidillanis/issora-core => ..
+replace github.com/davidillanis/issora-gore => ..

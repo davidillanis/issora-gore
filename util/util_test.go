@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davidillanis/issora-core/util"
+	"github.com/davidillanis/issora-gore/util"
 )
 
 func TestParseFields(t *testing.T) {
@@ -71,6 +71,12 @@ func TestPolygonBoundaries(t *testing.T) {
 	}
 	if util.IsPointInside(square[0], square[:2]) {
 		t.Error("two vertices do not form a polygon")
+	}
+	// A repeated vertex makes a zero-length edge; only that vertex is on it.
+	degenerate := []util.Coordinate{{0, 0}, {0, 0}, {0, 2}, {2, 2}, {2, 0}}
+	if !util.IsPointInside(util.Coordinate{0, 0}, degenerate) ||
+		util.IsPointInside(util.Coordinate{-1, 0}, degenerate) {
+		t.Error("incorrect classification of a degenerate edge")
 	}
 }
 

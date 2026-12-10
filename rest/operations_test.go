@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davidillanis/issora-core/rest"
+	"github.com/davidillanis/issora-gore/rest"
 )
 
 const internalFailure = `{"isSuccess":false,"message":"Internal server error","errors":["An error has occurred"],"data":null}`

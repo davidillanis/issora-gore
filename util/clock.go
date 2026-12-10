@@ -7,10 +7,13 @@ import (
 
 const PeruZone = "America/Lima"
 
+// Keep the zone loader replaceable within package tests to exercise load failures.
+var loadPeruLocation = time.LoadLocation
+
 // PeruClock returns a clock that reports instants in America/Lima. Pass nil
 // to use the system clock or supply a fixed time source for tests.
 func PeruClock(source func() time.Time) (func() time.Time, error) {
-	location, err := time.LoadLocation(PeruZone)
+	location, err := loadPeruLocation(PeruZone)
 	if err != nil {
 		return nil, err
 	}

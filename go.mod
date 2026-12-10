@@ -1,3 +1,3 @@
-module github.com/davidillanis/issora-core
+module github.com/davidillanis/issora-gore
 
 go 1.22

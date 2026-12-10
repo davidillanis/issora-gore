@@ -2,19 +2,21 @@
 
 IssoraCore define un contrato común para respuestas REST, validación y paginación. Usa la biblioteca estándar y admite Go 1.22 o superior. Cada aplicación conserva sus rutas, autenticación, permisos, consultas y selección de datos públicos.
 
+La migración está completada. El estado de las comprobaciones y requisitos para publicar la primera versión se encuentra en el [plan de lanzamiento v0.1.0](docs/plan-lanzamiento-v0.1.0.md). El proyecto se distribuye bajo la [licencia MIT](LICENSE).
+
 ## Instalación
 
-Desde el módulo de tu aplicación, agrega una revisión publicada de IssoraCore. Sustituye `REVISION` por la etiqueta o el commit que quieras usar.
+Desde el módulo de tu aplicación, agrega una revisión publicada de IssoraCore. La ruta del repositorio coincide con el módulo `github.com/davidillanis/issora-gore`. Sustituye `REVISION` por una etiqueta publicada (por ejemplo, `v0.1.0` cuando esté disponible) o por un commit accesible.
 
 ```bash
-go get github.com/davidillanis/issora-core@REVISION
+go get github.com/davidillanis/issora-gore@REVISION
 ```
 
 Para probar una copia local, agrega un reemplazo en el `go.mod` de tu aplicación. Ajusta la ruta al checkout local.
 
 ```bash
-go mod edit -replace github.com/davidillanis/issora-core=../issora-core
-go get github.com/davidillanis/issora-core@v0.0.0
+go mod edit -replace github.com/davidillanis/issora-gore=../issora-core
+go get github.com/davidillanis/issora-gore@v0.0.0
 ```
 
 ## API REST
@@ -38,7 +40,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/davidillanis/issora-core/rest"
+	"github.com/davidillanis/issora-gore/rest"
 )
 
 type resource struct {
@@ -147,12 +149,12 @@ Construye la validación con `rest.Validation{Details: model.ValidationDetails(i
 
 ## DTO y utilidades
 
-- Importa `github.com/davidillanis/issora-core/model` para compartir DTO de usuarios, dispositivos, notificaciones, billeteras y transacciones. `model.Decimal` conserva la escala de los números JSON y `model.LocalDate` y `model.LocalDateTime` representan fechas sin zona. [Contrato de los DTO](model/README.md)
-- Importa `github.com/davidillanis/issora-core/util` para usar `ParseFields(input, ignored...)` con listas de campos separadas por comas o `PeruClock(nil)` para obtener un reloj en `America/Lima`. Pasa una función `func() time.Time` como fuente al probar con un instante fijo. La pertenencia a polígonos y zonas incluye vértices y aristas. Dentro del rectángulo delimitado por los extremos de cada arista se admite una distancia perpendicular de hasta `1e-10` grados. Las funciones geográficas también permiten medir distancias en kilómetros con `HaversineKM` y calcular una puntuación con `DistanceScore`.
+- Importa `github.com/davidillanis/issora-gore/model` para compartir DTO de usuarios, dispositivos, notificaciones, billeteras y transacciones. `model.Decimal` conserva la escala de los números JSON y `model.LocalDate` y `model.LocalDateTime` representan fechas sin zona. [Contrato de los DTO](model/README.md)
+- Importa `github.com/davidillanis/issora-gore/util` para usar `ParseFields(input, ignored...)` con listas de campos separadas por comas o `PeruClock(nil)` para obtener un reloj en `America/Lima`. Pasa una función `func() time.Time` como fuente al probar con un instante fijo. La pertenencia a polígonos y zonas incluye vértices y aristas. Dentro del rectángulo delimitado por los extremos de cada arista se admite una distancia perpendicular de hasta `1e-10` grados. Las funciones geográficas también permiten medir distancias en kilómetros con `HaversineKM` y calcular una puntuación con `DistanceScore`.
 
 ## Verificación
 
-Ejecuta `go test ./...`, `go test -race ./...` y `go vet ./...`. Para contrastar el contrato HTTP con IssoraCore Java, usa el [consumidor independiente](consumer-smoke/README.md). El [plan de migración](PLAN-MIGRACION.md) registra la cobertura y los criterios de cierre de la librería.
+Ejecuta `go test ./...`, `go test -race ./...` y `go vet ./...`. El flujo de Go comprueba además que la cobertura de sentencias del módulo se mantenga en 100 %. Para contrastar el contrato HTTP con IssoraCore Java, usa el [consumidor independiente](consumer-smoke/README.md). El [plan de migración](PLAN-MIGRACION.md) registra los contratos y el [plan de lanzamiento](docs/plan-lanzamiento-v0.1.0.md) los criterios de publicación.
 
 ## Diseño y arquitectura
 

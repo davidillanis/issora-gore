@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/davidillanis/issora-core/rest"
+	"github.com/davidillanis/issora-gore/rest"
 )
 
 func TestTransportContract(t *testing.T) {

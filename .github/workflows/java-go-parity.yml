@@ -2,7 +2,7 @@ name: Paridad REST Java y Go
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     tags: ['v*']
     paths:
       - 'rest/**'
