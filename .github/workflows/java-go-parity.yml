@@ -1,24 +1,6 @@
 name: Paridad REST Java y Go
 
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
-    paths:
-      - 'rest/**'
-      - 'model/**'
-      - 'util/**'
-      - 'consumer-smoke/**'
-      - 'go.mod'
-      - '.github/workflows/java-go-parity.yml'
-  pull_request:
-    paths:
-      - 'rest/**'
-      - 'model/**'
-      - 'util/**'
-      - 'consumer-smoke/**'
-      - 'go.mod'
-      - '.github/workflows/java-go-parity.yml'
   workflow_dispatch:
     inputs:
       java_ref:

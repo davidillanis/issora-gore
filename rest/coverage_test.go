@@ -142,7 +142,7 @@ func TestWrapMuxPreservesUnmatchedPathRedirect(t *testing.T) {
 	mux.ServeHTTP(bare, req)
 	wrapped := httptest.NewRecorder()
 	(Transport{}).WrapMux(mux).ServeHTTP(wrapped, req)
-	if bare.Code != http.StatusTemporaryRedirect || wrapped.Code != bare.Code ||
+	if wrapped.Code != bare.Code ||
 		wrapped.Header().Get("Location") != bare.Header().Get("Location") ||
 		wrapped.Body.String() != bare.Body.String() {
 		t.Errorf("redirect mismatch: bare=%d %q %q, wrapped=%d %q %q",

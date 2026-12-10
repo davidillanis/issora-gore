@@ -2,7 +2,7 @@
 
 issora-gore define un contrato común para respuestas REST, validación y paginación. Usa la biblioteca estándar y admite Go 1.22 o superior. Cada aplicación conserva sus rutas, autenticación, permisos, consultas y selección de datos públicos.
 
-La migración está completada. El estado de las comprobaciones y requisitos para publicar la primera versión se encuentra en el [plan de lanzamiento v0.1.0](docs/plan-lanzamiento-v0.1.0.md). El proyecto se distribuye bajo la [licencia MIT](LICENSE).
+La migración inicial está completada. Java es una referencia opcional para evaluar mejoras, no una exigencia de paridad exacta ni un requisito de publicación. El estado de las comprobaciones y requisitos para publicar la primera versión se encuentra en el [plan de lanzamiento v0.1.0](docs/plan-lanzamiento-v0.1.0.md). El proyecto se distribuye bajo la [licencia MIT](LICENSE).
 
 ## Instalación
 
@@ -221,7 +221,7 @@ Construye la validación con `rest.Validation{Details: model.ValidationDetails(i
 
 ## Verificación
 
-Ejecuta `go test ./...`, `go test -race ./...` y `go vet ./...`. El flujo de Go comprueba además que la cobertura de sentencias del módulo se mantenga en 100 %. Para contrastar el contrato HTTP con IssoraCore Java, usa el [consumidor independiente](consumer-smoke/README.md). El [plan de migración](PLAN-MIGRACION.md) registra los contratos y el [plan de lanzamiento](docs/plan-lanzamiento-v0.1.0.md) los criterios de publicación.
+Ejecuta `go test ./...`, `go test -race ./...` y `go vet ./...`. El flujo de Go comprueba además que la cobertura de sentencias del módulo se mantenga en 100 %. Para contrastar opcionalmente el contrato HTTP con IssoraCore Java, usa el [consumidor independiente](consumer-smoke/README.md); las diferencias intencionales pueden mejorar el contrato Go. El [plan de migración](PLAN-MIGRACION.md) registra los contratos históricos y el [plan de lanzamiento](docs/plan-lanzamiento-v0.1.0.md) los criterios actuales de publicación.
 
 ## Diseño y arquitectura
 

@@ -1,6 +1,6 @@
 # Migración de IssoraCore Java a issora-gore
 
-**Estado: migración completada.** Los seis pasos de este documento están implementados; la comparación local Java↔Go con la revisión de referencia `bf1390e92417c36fadee977554b2534b31bc4a20` pasó. Este documento conserva los contratos y las decisiones históricas; los requisitos pendientes para publicar están en el [plan de lanzamiento v0.1.0](docs/plan-lanzamiento-v0.1.0.md).
+**Estado: migración inicial completada.** Los seis pasos de este documento están implementados; la comparación local Java↔Go con la revisión de referencia `bf1390e92417c36fadee977554b2534b31bc4a20` pasó históricamente. Este documento conserva los contratos y las decisiones históricas; Java es ahora referencia opcional para mejoras, no requisito de paridad exacta ni de publicación. Los requisitos vigentes están en el [plan de lanzamiento v0.1.0](docs/plan-lanzamiento-v0.1.0.md).
 
 La primera entrega será un módulo importable con la semántica de la consulta REST por ID. El módulo usará solo la biblioteca estándar de Go. Las aplicaciones conservarán sus rutas, autenticación, permisos, consultas, transacciones y selección de datos públicos. La paginación REST entra en el alcance por su uso demostrado en `/catalog/page`. GraphQL y la API deprecada `BaseResponseUtils` quedan fuera del alcance. La referencia REST para el módulo Go es `RestResponses`. La API recomendada en Go es `rest.Get`, `rest.Create`, `rest.GetAll` y `rest.Execute`.
 
@@ -71,7 +71,7 @@ En Java, `delete` es una propuesta. Una ruta que ya use 204 debe seguir devolvie
 | Paginación REST | Implementada y probada con valores predeterminados, ordenación, límites y desbordamiento. |
 | Errores de transporte | Manejo optativo implementado y probado en Go. La comparación directa con Java cubre 400, 404, 405 con `Allow` y 415 con `Accept` y `Accept-Patch`. |
 | DTO y validación | Implementados con fixtures Go que reproducen los contratos Java. La comparación bidireccional cubre billetera, transacción y destinatarios. |
-| Utilidades y verificación del módulo | Utilidades portadas y consumidor Go independiente disponible. El flujo de paridad de GitHub Actions se activa con cambios relevantes en la rama principal, etiquetas de versión y ejecuciones manuales. |
+| Utilidades y verificación del módulo | Utilidades portadas y consumidor Go independiente disponible. El flujo de comparación con Java se activa solo manualmente; la verificación Go se ejecuta en los cambios y etiquetas. |
 
 ### Cierre de la migración
 

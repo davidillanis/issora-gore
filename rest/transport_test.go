@@ -315,6 +315,12 @@ func TestTransportPreservesWriterCapabilities(t *testing.T) {
 }
 
 func TestTransportAllowedMethodsWithTab(t *testing.T) {
+	probe := http.NewServeMux()
+	probe.HandleFunc("GET\t/items", func(http.ResponseWriter, *http.Request) {})
+	_, pattern := probe.Handler(httptest.NewRequest(http.MethodGet, "/items", nil))
+	if pattern == "" {
+		t.Skip("this Go version does not recognize tab-separated ServeMux method patterns")
+	}
 	for _, explicitHead := range []bool{false, true} {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET\t/items", func(http.ResponseWriter, *http.Request) {})
