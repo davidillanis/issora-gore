@@ -1,6 +1,6 @@
-# Arquitectura de IssoraCore Go
+# Arquitectura de issora-gore
 
-IssoraCore se importa desde los handlers o servicios de una aplicación. Los paquetes de la biblioteca usan Go 1.22 o superior y dependen de la biblioteca estándar.
+issora-gore se importa desde los handlers o servicios de una aplicación. Los paquetes de la biblioteca usan Go 1.22 o superior y dependen de la biblioteca estándar.
 
 ## Paquetes y responsabilidades
 
@@ -9,7 +9,7 @@ IssoraCore se importa desde los handlers o servicios de una aplicación. Los paq
 | [`rest`](../rest/) | Adapta consultas y acciones a `net/http`. Construye el sobre JSON, clasifica fallos y aplica las reglas de paginación. |
 | [`model`](../model/) | Define DTO, tipos de datos JSON, validaciones y proyecciones. Puede usarse fuera de un servidor HTTP. |
 | [`util`](../util/) | Brinda utilidades de campos, tiempo y geografía que se pueden usar desde cualquier capa de la aplicación. |
-| [`consumer-smoke`](../consumer-smoke/) | Módulo Go independiente que importa IssoraCore para comprobar la integración y comparar las rutas de prueba con Java. |
+| [`consumer-smoke`](../consumer-smoke/) | Módulo Go independiente que importa issora-gore para comprobar la integración y comparar las rutas de prueba con Java. |
 
 La aplicación conecta estos paquetes. Por ejemplo, el handler convierte las violaciones que devuelve el método `Validate` de un DTO en detalles con `model.ValidationDetails` y los pasa a `rest.Create` mediante `rest.Validation`. El contrato de validación de los modelos se puede aplicar también en otros transportes. [Ejemplo de validación](../model/example_validation_test.go)
 
@@ -32,6 +32,6 @@ El listado paginado sigue el mismo flujo. El handler usa `ParsePageQuery` con la
 
 ## Verificación por capa
 
-Las pruebas unitarias verifican tipos, validaciones y utilidades. Las pruebas HTTP verifican rutas, estados, cabeceras y JSON. El consumidor independiente verifica que otro módulo pueda importar IssoraCore y compara las respuestas de prueba Java y Go. La aplicación consumidora valida adicionalmente sus permisos, consultas y datos. [Verificación del consumidor](../consumer-smoke/README.md)
+Las pruebas unitarias verifican tipos, validaciones y utilidades. Las pruebas HTTP verifican rutas, estados, cabeceras y JSON. El consumidor independiente verifica que otro módulo pueda importar issora-gore y compara las respuestas de prueba Java y Go. La aplicación consumidora valida adicionalmente sus permisos, consultas y datos. [Verificación del consumidor](../consumer-smoke/README.md)
 
-[Guía de uso](../README.md) · [Decisiones de diseño](../DISENO-ISSORACORE.md)
+[Guía de uso](../README.md) · [Decisiones de diseño](../DISENO-ISSORA-GORE.md)

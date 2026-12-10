@@ -1,4 +1,4 @@
-# Verificación del consumidor de IssoraCore
+# Verificación del consumidor de issora-gore
 
 Este módulo de prueba importa el módulo Go desde una ruta local y arranca un servidor HTTP en loopback. Para comparar contra Java se necesita Go 1.22 o superior, JDK 21, Maven y una copia de IssoraCore Java con su proyecto `consumer-smoke`.
 

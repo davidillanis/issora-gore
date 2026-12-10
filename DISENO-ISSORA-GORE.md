@@ -1,6 +1,6 @@
-# Propósito, alcance y diseño de IssoraCore Go
+# Propósito, alcance y diseño de issora-gore
 
-IssoraCore es un módulo importable para aplicaciones Go que comparten contratos REST y modelos de integración. Su objetivo es reducir la lógica repetida en los handlers y conservar el comportamiento que los clientes ya observan en IssoraCore Java.
+issora-gore es un módulo importable para aplicaciones Go que comparten contratos REST y modelos de integración. Su objetivo es reducir la lógica repetida en los handlers y conservar el comportamiento que los clientes ya observan en IssoraCore Java.
 
 ## Alcance
 

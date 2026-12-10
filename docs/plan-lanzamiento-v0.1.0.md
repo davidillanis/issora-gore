@@ -1,4 +1,4 @@
-# Lanzamiento de IssoraCore Go v0.1.0
+# Lanzamiento de issora-gore v0.1.0
 
 La migración ya se completó; véase [el plan de migración](../PLAN-MIGRACION.md) para los contratos implementados. Este documento distingue la verificación local de la publicación efectiva.
 

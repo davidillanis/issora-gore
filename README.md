@@ -1,12 +1,12 @@
-# IssoraCore Go
+# issora-gore
 
-IssoraCore define un contrato común para respuestas REST, validación y paginación. Usa la biblioteca estándar y admite Go 1.22 o superior. Cada aplicación conserva sus rutas, autenticación, permisos, consultas y selección de datos públicos.
+issora-gore define un contrato común para respuestas REST, validación y paginación. Usa la biblioteca estándar y admite Go 1.22 o superior. Cada aplicación conserva sus rutas, autenticación, permisos, consultas y selección de datos públicos.
 
 La migración está completada. El estado de las comprobaciones y requisitos para publicar la primera versión se encuentra en el [plan de lanzamiento v0.1.0](docs/plan-lanzamiento-v0.1.0.md). El proyecto se distribuye bajo la [licencia MIT](LICENSE).
 
 ## Instalación
 
-Desde el módulo de tu aplicación, agrega una revisión publicada de IssoraCore. La ruta del repositorio coincide con el módulo `github.com/davidillanis/issora-gore`. Sustituye `REVISION` por una etiqueta publicada (por ejemplo, `v0.1.0` cuando esté disponible) o por un commit accesible.
+Desde el módulo de tu aplicación, agrega una revisión publicada de issora-gore. La ruta del repositorio coincide con el módulo `github.com/davidillanis/issora-gore`. Sustituye `REVISION` por una etiqueta publicada (por ejemplo, `v0.1.0` cuando esté disponible) o por un commit accesible.
 
 ```bash
 go get github.com/davidillanis/issora-gore@REVISION
@@ -15,7 +15,7 @@ go get github.com/davidillanis/issora-gore@REVISION
 Para probar una copia local, agrega un reemplazo en el `go.mod` de tu aplicación. Ajusta la ruta al checkout local.
 
 ```bash
-go mod edit -replace github.com/davidillanis/issora-gore=../issora-core
+go mod edit -replace github.com/davidillanis/issora-gore=../issora-gore
 go get github.com/davidillanis/issora-gore@v0.0.0
 ```
 
@@ -225,5 +225,5 @@ Ejecuta `go test ./...`, `go test -race ./...` y `go vet ./...`. El flujo de Go 
 
 ## Diseño y arquitectura
 
-- [Propósito, alcance y decisiones de diseño](DISENO-ISSORACORE.md)
+- [Propósito, alcance y decisiones de diseño](DISENO-ISSORA-GORE.md)
 - [Arquitectura e integración en una aplicación](docs/arquitectura.md)

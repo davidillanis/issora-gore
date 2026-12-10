@@ -1,4 +1,4 @@
-// Package rest provides HTTP response helpers for IssoraCore consumers.
+// Package rest provides HTTP response helpers for issora-gore consumers.
 package rest
 
 import (

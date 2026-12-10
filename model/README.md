@@ -1,4 +1,4 @@
-# Modelos de integración de IssoraCore
+# Modelos de integración de issora-gore
 
 Los punteros conservan los `null` en JSON. Las listas distinguen `null` de `[]`. Los importes decimales conservan el número y su escala en JSON sin pasar por `float64`. Los decimales admiten una escala resultante de 32 bits con signo, como `BigDecimal` de Java. Las fechas y horas locales se publican sin zona horaria. La validación de `UserCreateRequest` rechaza etiquetas de dominio que empiezan o terminan en guion, etiquetas ASCII de más de 63 caracteres y dominios ASCII de más de 255 caracteres.
 

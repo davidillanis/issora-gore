@@ -1,4 +1,4 @@
-# Migración de IssoraCore a Go
+# Migración de IssoraCore Java a issora-gore
 
 **Estado: migración completada.** Los seis pasos de este documento están implementados; la comparación local Java↔Go con la revisión de referencia `bf1390e92417c36fadee977554b2534b31bc4a20` pasó. Este documento conserva los contratos y las decisiones históricas; los requisitos pendientes para publicar están en el [plan de lanzamiento v0.1.0](docs/plan-lanzamiento-v0.1.0.md).
 

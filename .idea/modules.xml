@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/issora-core.iml" filepath="$PROJECT_DIR$/.idea/issora-core.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/issora-gore.iml" filepath="$PROJECT_DIR$/.idea/issora-gore.iml" />
     </modules>
   </component>
 </project>
