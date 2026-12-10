@@ -19,6 +19,16 @@ go mod edit -replace github.com/davidillanis/issora-gore=../issora-core
 go get github.com/davidillanis/issora-gore@v0.0.0
 ```
 
+En este caso `v0.0.0` es un requisito local de prueba, **no** una versión publicada: `replace` hace que Go lea el checkout indicado. El módulo `consumer-smoke/` contiene un ejemplo independiente de esta configuración. Cuando `v0.1.0` esté publicada y comprobada, retira el reemplazo en tu aplicación e instala la etiqueta:
+
+```bash
+go mod edit -dropreplace=github.com/davidillanis/issora-gore
+go get github.com/davidillanis/issora-gore@v0.1.0
+go test ./...
+```
+
+No uses ese comando para verificar la publicación antes de que el commit, la etiqueta y los flujos de CI estén disponibles en GitHub. El nombre del directorio local no tiene que coincidir con el del módulo; sí deben coincidir la ruta de importación, el `module` de `go.mod` y la ubicación pública.
+
 ## API REST
 
 | Operación | Función | Respuesta exitosa |
@@ -28,17 +38,22 @@ go get github.com/davidillanis/issora-gore@v0.0.0
 | Colección | `rest.GetAll` | 200 con una lista. Los slices vacíos y `nil` se devuelven como `[]` |
 | Acción | `rest.Execute` | Estado 2xx con cuerpo, salvo 204 y 205 |
 
-### Registrar una consulta
+### Conectar rutas, repositorio y validación
 
-`rest.Get` entrega al resolver el contexto de la petición y el valor del parámetro `{id}`. El resolver devuelve el recurso, si se encontró y cualquier error.
+El consumidor proporciona las rutas, los DTO públicos y las funciones que acceden a los datos. `rest.Get` entrega al resolver el contexto de la petición y el valor de `{id}`. El resolver devuelve `(recurso, encontrado, error)`; `false` sin error significa 404, mientras que un error tiene prioridad sobre el valor y sobre `encontrado`. Este ejemplo conecta consulta, alta y listado a un repositorio de la aplicación (no incluye persistencia ni autenticación):
 
 ```go
 package api
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"log/slog"
+	"mime"
 	"net/http"
+	"strings"
 
 	"github.com/davidillanis/issora-gore/rest"
 )
@@ -49,13 +64,89 @@ type resource struct {
 
 func routes(
 	find func(context.Context, string) (resource, bool, error),
+	save func(context.Context, resource) (resource, error),
+	list func(context.Context) ([]resource, error),
 	logger *slog.Logger,
 ) http.Handler {
+	transport := rest.Transport{Logger: logger}
 	mux := http.NewServeMux()
 	mux.Handle("GET /resources/{id}", rest.Get(find, logger))
-	return (rest.Transport{Logger: logger}).WrapMux(mux)
+	mux.Handle("GET /resources", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rest.GetAll(w, r, list, logger)
+	}))
+	mux.Handle("POST /resources", transport.Handle(func(w http.ResponseWriter, r *http.Request) error {
+		mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		if err != nil || mediaType != "application/json" {
+			return rest.UnsupportedMediaType("application/json")
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1<<20) // Límite de entrada: 1 MiB.
+		decoder := json.NewDecoder(r.Body)
+		decoder.DisallowUnknownFields()
+		var input resource
+		if err := decoder.Decode(&input); err != nil {
+			return rest.InvalidRequestBody()
+		}
+		if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+			return rest.InvalidRequestBody() // Rechaza JSON adicional.
+		}
+		var validation rest.Validation
+		if strings.TrimSpace(input.ID) == "" {
+			validation.Details = []string{"id: Required."}
+		}
+		return rest.Create(w, r, validation, func(ctx context.Context) (resource, error) {
+			return save(ctx, input)
+		}, logger)
+	}))
+	return transport.WrapMux(mux)
 }
 ```
+
+El handler limita el cuerpo, exige JSON, rechaza propiedades desconocidas y comprueba que haya un único valor JSON. Estas son **decisiones del consumidor**, no validaciones automáticas de `rest.Create`. Adapta el límite, el tipo de contenido y el DTO a tu endpoint. Coloca autenticación, permisos y control transaccional en la aplicación antes de acceder al repositorio; evita publicar directamente entidades de dominio con campos sensibles. `Transport.Handle` convierte errores devueltos antes de escribir; `WrapMux` formatea los 404 y 405 que genera `http.ServeMux`. Para una ruta que escriba su propio error o un cuerpo vacío, el transporte no altera esa respuesta.
+
+Para comprobar la integración sin base de datos, usa `net/http/httptest` con funciones de repositorio de prueba:
+
+```go
+func TestRoutes(t *testing.T) {
+	saves := 0
+	handler := routes(
+		func(_ context.Context, id string) (resource, bool, error) {
+			return resource{ID: id}, id == "17", nil
+		},
+		func(_ context.Context, input resource) (resource, error) {
+			saves++
+			return input, nil
+		},
+		func(context.Context) ([]resource, error) { return nil, nil },
+		nil,
+	)
+	check := func(method, target, body, wantBody string, wantStatus int) {
+		t.Helper()
+		request := httptest.NewRequest(method, target, strings.NewReader(body))
+		if method == http.MethodPost {
+			request.Header.Set("Content-Type", "application/json")
+		}
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != wantStatus || response.Body.String() != wantBody ||
+			response.Header().Get("Content-Type") != "application/json" {
+			t.Fatalf("%s %s: status=%d, body=%s", method, target, response.Code, response.Body.String())
+		}
+	}
+	check("GET", "/resources/17", "",
+		`{"isSuccess":true,"message":"Successful operation","errors":null,"data":{"id":"17"}}`, 200)
+	check("GET", "/resources/absent", "",
+		`{"isSuccess":false,"message":"Resource not found","errors":["Resource not found"],"data":null}`, 404)
+	check("POST", "/resources", `{"id":""}`,
+		`{"isSuccess":false,"message":"Validation failed","errors":["id: Required."],"data":null}`, 400)
+	check("GET", "/resources", "",
+		`{"isSuccess":true,"message":"Successful operation","errors":null,"data":[]}`, 200)
+	if saves != 0 {
+		t.Fatalf("la validación ejecutó save %d veces", saves)
+	}
+}
+```
+
+Añade `net/http/httptest` y `testing` a los imports del archivo de prueba. Los tests HTTP más amplios, incluido el consumidor en un módulo independiente, están en [`consumer-smoke/`](consumer-smoke/).
 
 ### Leer las respuestas
 
@@ -75,35 +166,11 @@ El sobre siempre incluye `isSuccess`, `message`, `errors` y `data`. `code` apare
 
 ### Alta, colecciones y acciones
 
-`Create` y `Execute` reciben una `rest.Action[T]` con firma `func(context.Context) (T, error)`. Para un alta, decodifica la entrada en el handler, prepara la validación y devuelve el resultado de `rest.Create` desde un handler adaptado con `Transport.Handle`. Este ejemplo usa un DTO propio y una función de persistencia que aporta la aplicación.
-
-```go
-func createResource(
-	save func(context.Context, resource) (resource, error),
-	logger *slog.Logger,
-) http.HandlerFunc {
-	transport := rest.Transport{Logger: logger}
-	return transport.Handle(func(w http.ResponseWriter, r *http.Request) error {
-		var input resource
-		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-			return rest.InvalidRequestBody()
-		}
-		var validation rest.Validation
-		if strings.TrimSpace(input.ID) == "" {
-			validation.Details = []string{"id: Required."}
-		}
-		return rest.Create(w, r, validation, func(ctx context.Context) (resource, error) {
-			return save(ctx, input)
-		}, logger)
-	})
-}
-```
-
-Agrega `encoding/json` y `strings` a los imports del ejemplo anterior y registra el handler con `mux.Handle("POST /resources", createResource(save, logger))`.
+`Create` y `Execute` reciben una `rest.Action[T]` con firma `func(context.Context) (T, error)`. El contexto es el de la petición: pásalo al servicio y a la consulta para propagar cancelaciones. No ejecutes la acción antes de validar: `rest.Create` y `rest.Execute` omiten el callback cuando `Validation.Details` no está vacío.
 
 - `rest.Create` devuelve 201 con el valor creado. Un resultado que se serializa como `null` produce un 500.
-- Llama a `rest.GetAll(w, r, list, logger)` desde un handler de colección. `list` devuelve `([]T, error)` y recibe el contexto de la petición. Una consulta exitosa con un slice vacío o `nil` produce `"data":[]`.
-- Llama a `rest.Execute(w, r, http.StatusOK, validation, action, logger)` para una acción que devuelve datos o `null`. Para una ruta que devuelve 204 o 205, escribe el estado directamente con `http.ResponseWriter`.
+- `rest.GetAll(w, r, list, logger)` devuelve 200 con una colección. `list` recibe el contexto y devuelve `([]T, error)`; tanto el slice vacío como `nil` sin error producen `"data":[]`.
+- `rest.Execute(w, r, http.StatusOK, validation, action, logger)` sirve para una acción con estado 2xx y resultado que puede ser `null`. No admite 204 ni 205: para esas rutas escribe solo `w.WriteHeader(http.StatusNoContent)` o `w.WriteHeader(http.StatusResetContent)`, sin sobre JSON.
 
 `Create` y `Execute` ya escriben las respuestas de validación y los errores de sus callbacks. Devuelven un error antes de escribir si reciben una configuración inválida, como un código de validación en blanco o un estado incompatible con `Execute`. Al usar `Transport.Handle`, devuelve ese error al adaptador.
 
